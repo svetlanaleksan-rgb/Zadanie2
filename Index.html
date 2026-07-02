@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тренажёр: Чат-бот с «вежливой заменой»</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.0/index.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #2d3748;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  header {
+    text-align: center;
+    color: white;
+    margin-bottom: 30px;
+  }
+  header h1 {
+    font-size: 2.2rem;
+    margin-bottom: 10px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+  header p {
+    opacity: 0.9;
+    font-size: 1.05rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: white;
+    border-radius: 18px;
+    padding: 24px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+  }
+  .card h2 {
+    font-size: 1.3rem;
+    margin-bottom: 16px;
+    color: #4c51bf;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card h2 .icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.1rem;
+  }
+  /* Chat */
+  .chat-box {
+    height: 320px;
+    overflow-y: auto;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 14px;
+    background: #f7fafc;
+    margin-bottom: 12px;
+  }
+  .msg {
+    margin-bottom: 10px;
+    display: flex;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg.user { justify-content: flex-end; }
+  .bubble {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    word-wrap: break-word;
+  }
+  .msg.user .bubble {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.bot .bubble {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 4px;
+  }
+  .bubble .replaced {
+    background: #fef3c7;
+    color: #92400e;
+    padding: 1px 6px;
+    border-radius: 6px;
+    text-decoration: line-through;
+    font-size: 0.85rem;
+    margin-right: 4px;
+  }
+  .bubble .replacement {
+    background: #d1fae5;
+    color: #065f46;
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+  }
+  .input-row input {
+    flex: 1;
+    padding: 12px 14px;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-row input:focus { border-color: #667eea; }
+  .btn {
+    padding: 12px 18px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(102,126,234,0.4); }
+  .btn:active { transform: translateY(0); }
+  .btn.secondary {
+    background: #edf2f7;
+    color: #4a5568;
+  }
+  .hint {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    color: #718096;
+  }
+  .hint b { color: #4c51bf; }
+  /* Stats */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    background: linear-gradient(135deg, #f7fafc, #edf2f7);
+    padding: 14px;
+    border-radius: 12px;
+    text-align: center;
+    border: 1px solid #e2e8f0;
+  }
+  .stat .num {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #4c51bf;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .stat .lbl {
+    font-size: 0.78rem;
+    color: #718096;
+    margin-top: 4px;
+  }
+  .top-word {
+    background: #fef3c7;
+    border-left: 4px solid #f59e0b;
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+  }
+  .top-word b { color: #92400e; }
+  .history {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px;
+    background: #f7fafc;
+  }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+    background: white;
+  }
+  .history-item .word { color: #c53030; font-weight: 600; }
+  .history-item .count {
+    background: #667eea;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  /* Algorithm */
+  .algo {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .step {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px;
+    background: #f7fafc;
+    border-radius: 10px;
+    border-left: 4px solid #667eea;
+    transition: all 0.3s;
+  }
+  .step.active {
+    background: linear-gradient(135deg, #ebf4ff, #e6fffa);
+    border-left-color: #48bb78;
+    transform: translateX(5px);
+  }
+  .step-num {
+    width: 28px; height: 28px;
+    background: #667eea;
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  .step.active .step-num { background: #48bb78; }
+  .step-text { font-size: 0.9rem; line-height: 1.5; }
+  .step-text b { color: #4c51bf; }
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  th {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    padding: 10px;
+    text-align: left;
+  }
+  td {
+    padding: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  tr:hover td { background: #f7fafc; }
+  .traffic-light {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .light {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    opacity: 0.3;
+    transition: all 0.3s;
+  }
+  .light.on { opacity: 1; box-shadow: 0 0 15px currentColor; }
+  .light.green { background: #48bb78; color: #48bb78; }
+  .light.yellow { background: #f59e0b; color: #f59e0b; }
+  .light.red { background: #f56565; color: #f56565; }
+  .toxicity-label {
+    font-size: 0.85rem;
+    margin-top: 8px;
+    font-weight: 600;
+  }
+  .reset-btn {
+    margin-top: 12px;
+    width: 100%;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🤖 Чат-бот с «вежливой заменой»</h1>
+    <p>Интерактивный тренажёр по созданию алгоритма культурной замены грубых слов</p>
+  </header>
+
+  <div class="grid">
+    <!-- Chat -->
+    <div class="card">
+      <h2><span class="icon">💬</span>Диалог с ботом</h2>
+      <div class="chat-box" id="chat"></div>
+      <div class="input-row">
+        <input type="text" id="userInput" placeholder="Введите сообщение (например: «Твой ответ глупый»)" />
+        <button class="btn" onclick="sendMessage()">Отправить</button>
+      </div>
+      <div class="hint">
+        Попробуйте слова: <b>глупый/глупость/глупить</b>, <b>дурак/дура/дурить</b>, <b>плохой/плохо/портить</b>, <b>тупой/тупость/тупить</b>, <b>злой/злость/злить</b>
+      </div>
+      <div class="traffic-light" id="trafficLight">
+        <div class="light green on" id="lightGreen"></div>
+        <div class="light yellow" id="lightYellow"></div>
+        <div class="light red" id="lightRed"></div>
+      </div>
+      <div class="toxicity-label" id="toxicityLabel" style="color:#48bb78;">🟢 Токсичность: низкая</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card">
+      <h2><span class="icon">📊</span>Отчёт бота</h2>
+      <div class="stats">
+        <div class="stat">
+          <div class="num" id="totalMsg">0</div>
+          <div class="lbl">Сообщений</div>
+        </div>
+        <div class="stat">
+          <div class="num" id="totalRepl">0</div>
+          <div class="lbl">Замен</div>
+        </div>
+        <div class="stat">
+          <div class="num" id="uniqueWords">0</div>
+          <div class="lbl">Уник. слов</div>
+        </div>
+      </div>
+      <div class="top-word" id="topWord">
+        <b>Самая частая замена:</b> пока нет данных
+      </div>
+      <div style="font-size:0.85rem; color:#718096; margin-bottom:6px;">История замен:</div>
+      <div class="history" id="history">
+        <div style="text-align:center; color:#a0aec0; padding:20px; font-size:0.85rem;">Пока нет замен</div>
+      </div>
+      <button class="btn secondary reset-btn" onclick="resetAll()">🔄 Сбросить статистику</button>
+    </div>
+
+    <!-- Algorithm -->
+    <div class="card">
+      <h2><span class="icon">⚙️</span>Алгоритм работы бота</h2>
+      <div class="algo" id="algo">
+        <div class="step" data-step="1">
+          <div class="step-num">1</div>
+          <div class="step-text"><b>Получение текста</b> — бот принимает сообщение пользователя.</div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-num">2</div>
+          <div class="step-text"><b>Токенизация</b> — разбиение текста на слова, приведение к нижнему регистру.</div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-num">3</div>
+          <div class="step-text"><b>Поиск стоп-слов</b> — сравнение с базой грубых слов (3 формы каждого).</div>
+        </div>
+        <div class="step" data-step="4">
+          <div class="step-num">4</div>
+          <div class="step-text"><b>Вежливая замена</b> — подбор культурного синонима для каждого найденного слова.</div>
+        </div>
+        <div class="step" data-step="5">
+          <div class="step-num">5</div>
+          <div class="step-text"><b>Оценка токсичности</b> — «светофор» (🟢🟡🔴) по количеству замен.</div>
+        </div>
+        <div class="step" data-step="6">
+          <div class="step-num">6</div>
+          <div class="step-text"><b>Формирование ответа</b> — возврат обработанного текста с подсветкой замен.</div>
+        </div>
+        <div class="step" data-step="7">
+          <div class="step-num">7</div>
+          <div class="step-text"><b>Итоговый отчёт</b> — подсчёт замен и определение самого частого синонима.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <h2><span class="icon">📋</span>Примеры работы бота</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Действие бота</th>
+            <th>Сообщение пользователя</th>
+            <th>Результат</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. Получение текста</td>
+            <td>«Твой ответ глупый»</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>2. Токенизация</td>
+            <td>—</td>
+            <td>["твой", "ответ", "глупый"]</td>
+          </tr>
+          <tr>
+            <td>3. Поиск стоп-слов</td>
+            <td>—</td>
+            <td>Найдено: <b>глупый</b></td>
+          </tr>
+          <tr>
+            <td>4. Вежливая замена</td>
+            <td>—</td>
+            <td>глупый → <b>необдуманный</b></td>
+          </tr>
+          <tr>
+            <td>5. Оценка токсичности</td>
+            <td>—</td>
+            <td>🟡 1 замена — средняя</td>
+          </tr>
+          <tr>
+            <td>6. Формирование ответа</td>
+            <td>—</td>
+            <td>«Твой ответ <b>необдуманный</b>»</td>
+          </tr>
+          <tr>
+            <td>7. Итоговый отчёт</td>
+            <td>—</td>
+            <td>Замен: 1 · Топ: «необдуманный»</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Словарь: формы грубого слова -> вежливый синоним
+  const dictionary = {
+    'глупый': 'необдуманный', 'глупая': 'необдуманная', 'глупое': 'необдуманное',
+    'глупость': 'необдуманность', 'глупости': 'необдуманности',
+    'глупить': 'ошибаться', 'глупишь': 'ошибаешься', 'глупят': 'ошибаются',
+    
+    'дурак': 'неосмотрительный', 'дура': 'неосмотрительная', 'дураки': 'неосмотрительные',
+    'дурить': 'шалить', 'дуришь': 'шалишь', 'дурят': 'шалят',
+    'дурь': 'несерьёзность',
+    
+    'плохой': 'неудачный', 'плохая': 'неудачная', 'плохое': 'неудачное', 'плохие': 'неудачные',
+    'плохо': 'неудачно', 'портить': 'ухудшать', 'портишь': 'ухудшаешь', 'портят': 'ухудшают',
+    
+    'тупой': 'недогадливый', 'тупая': 'недогадливая', 'тупое': 'недогадливое',
+    'тупость': 'недогадливость', 'тупить': 'медлить', 'тупишь': 'медлишь', 'тупят': 'медлят',
+    
+    'злой': 'недовольный', 'злая': 'недовольная', 'злое': 'недовольное', 'злые': 'недовольные',
+    'злость': 'недовольство', 'злить': 'расстраивать', 'злишь': 'расстраиваешь', 'злят': 'расстраивают',
+    
+    'идиот': 'неосмотрительный', 'идиотка': 'неосмотрительная',
+    'тупица': 'недогадливый', 'тупицы': 'недогадливые',
+    'болван': 'рассеянный', 'болвана': 'рассеянного',
+    'осёл': 'упрямый', 'осла': 'упрямую'
+  };
+
+  // Обратный словарь: для отчёта (какое грубое слово -> какой синоним)
+  const wordToReplacement = {};
+  for (const [form, repl] of Object.entries(dictionary)) {
+    wordToReplacement[form] = repl;
+  }
+
+  let stats = {
+    totalMsg: 0,
+    totalRepl: 0,
+    wordCounts: {}, // { "необдуманный": 3, ... }
+    history: []     // [{word: "глупый", repl: "необдуманный"}, ...]
+  };
+
+  const chat = document.getElementById('chat');
+  const userInput = document.getElementById('userInput');
+
+  function addMessage(text, type, isHTML = false) {
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + type;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (isHTML) bubble.innerHTML = text;
+    else bubble.textContent = text;
+    msg.appendChild(bubble);
+    chat.appendChild(msg);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function processText(text) {
+    const words = text.split(/(\s+|[.,!?;:])/);
+    let replacedCount = 0;
+    const usedReplacements = {};
+    const replacementsMade = [];
+    
+    const processed = words.map(token => {
+      if (/^[\s.,!?;:]+$/.test(token) || token === '') return token;
+      const lower = token.toLowerCase();
+      if (dictionary[lower]) {
+        const repl = dictionary[lower];
+        replacedCount++;
+        usedReplacements[repl] = (usedReplacements[repl] || 0) + 1;
+        replacementsMade.push({ original: lower, replacement: repl });
+        return `<span class="replaced">${token}</span><span class="replacement">${repl}</span>`;
+      }
+      return token;
+    });
+    
+    return {
+      html: processed.join(''),
+      replacedCount,
+      usedReplacements,
+      replacementsMade
+    };
+  }
+
+  function updateToxicityLight(count) {
+    const g = document.getElementById('lightGreen');
+    const y = document.getElementById('lightYellow');
+    const r = document.getElementById('lightRed');
+    const label = document.getElementById('toxicityLabel');
+    g.classList.remove('on'); y.classList.remove('on'); r.classList.remove('on');
+    if (count === 0) {
+      g.classList.add('on');
+      label.textContent = '🟢 Токсичность: низкая';
+      label.style.color = '#48bb78';
+    } else if (count <= 2) {
+      y.classList.add('on');
+      label.textContent = '🟡 Токсичность: средняя';
+      label.style.color = '#f59e0b';
+    } else {
+      r.classList.add('on');
+      label.textContent = '🔴 Токсичность: высокая';
+      label.style.color = '#f56565';
+    }
+  }
+
+  function highlightStep(num) {
+    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+    const step = document.querySelector(`.step[data-step="${num}"]`);
+    if (step) step.classList.add('active');
+  }
+
+  function animateSteps(callback) {
+    let i = 1;
+    const interval = setInterval(() => {
+      highlightStep(i);
+      i++;
+      if (i > 7) {
+        clearInterval(interval);
+        setTimeout(() => {
+          document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+          callback && callback();
+        }, 800);
+      }
+    }, 250);
+  }
+
+  function updateStats(result) {
+    stats.totalMsg++;
+    stats.totalRepl += result.replacedCount;
+    for (const [repl, count] of Object.entries(result.usedReplacements)) {
+      stats.wordCounts[repl] = (stats.wordCounts[repl] || 0) + count;
+    }
+    result.replacementsMade.forEach(r => stats.history.push(r));
+
+    document.getElementById('totalMsg').textContent = stats.totalMsg;
+    document.getElementById('totalRepl').textContent = stats.totalRepl;
+    document.getElementById('uniqueWords').textContent = Object.keys(stats.wordCounts).length;
+
+    // Top word
+    const topWordEl = document.getElementById('topWord');
+    if (Object.keys(stats.wordCounts).length > 0) {
+      const top = Object.entries(stats.wordCounts).sort((a,b) => b[1]-a[1])[0];
+      topWordEl.innerHTML = `<b>Самая частая замена:</b> «${top[0]}» (использована ${top[1]} раз)`;
+    }
+
+    // History
+    const historyEl = document.getElementById('history');
+    if (stats.history.length === 0) {
+      historyEl.innerHTML = '<div style="text-align:center; color:#a0aec0; padding:20px; font-size:0.85rem;">Пока нет замен</div>';
+    } else {
+      // Group by original word
+      const grouped = {};
+      stats.history.forEach(h => {
+        if (!grouped[h.original]) grouped[h.original] = { repl: h.replacement, count: 0 };
+        grouped[h.original].count++;
+      });
+      historyEl.innerHTML = Object.entries(grouped)
+        .sort((a,b) => b[1].count - a[1].count)
+        .map(([orig, data]) => 
+          `<div class="history-item"><span><span class="word">${orig}</span> → ${data.repl}</span><span class="count">${data.count}</span></div>`
+        ).join('');
+    }
+  }
+
+  function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text) return;
+    addMessage(text, 'user');
+    userInput.value = '';
+
+    animateSteps(() => {
+      const result = processText(text);
+      updateToxicityLight(result.replacedCount);
+      updateStats(result);
+
+      let botReply;
+      if (result.replacedCount === 0) {
+        botReply = '✨ Сообщение корректное. Спасибо за вежливое общение!';
+      } else {
+        botReply = `Я заменил <b>${result.replacedCount}</b> слов(а) на более вежливые:<br>` +
+          result.replacementsMade.map(r => `• «${r.original}» → «${r.replacement}»`).join('<br>') +
+          `<br><br>Итог: <b>${result.html}</b>`;
+      }
+      addMessage(botReply, 'bot', true);
+    });
+  }
+
+  userInput.addEventListener('keypress', e => {
+    if (e.key === 'Enter') sendMessage();
+  });
+
+  function resetAll() {
+    stats = { totalMsg: 0, totalRepl: 0, wordCounts: {}, history: [] };
+    document.getElementById('totalMsg').textContent = '0';
+    document.getElementById('totalRepl').textContent = '0';
+    document.getElementById('uniqueWords').textContent = '0';
+    document.getElementById('topWord').innerHTML = '<b>Самая частая замена:</b> пока нет данных';
+    document.getElementById('history').innerHTML = '<div style="text-align:center; color:#a0aec0; padding:20px; font-size:0.85rem;">Пока нет замен</div>';
+    chat.innerHTML = '';
+    updateToxicityLight(0);
+    addMessage('👋 Здравствуйте! Я чат-бот с функцией «вежливой замены». Напишите мне что-нибудь!', 'bot');
+  }
+
+  // Приветствие
+  addMessage('👋 Здравствуйте! Я чат-бот с функцией «вежливой замены». Напишите мне что-нибудь — например, «Твой ответ глупый» — и посмотрите, как я вежливо заменю грубые слова!', 'bot');
+</script>
+</body>
+</html>
